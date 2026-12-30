@@ -336,6 +336,22 @@ def _parse_content_range_total(content_range):
         return None
 
 
+def _is_html_response(response):
+    """True when the server answered with a web page instead of a file."""
+    content_type = (response.headers.get('Content-Type') or '').lower()
+    return 'text/html' in content_type
+
+
+def _part_is_html(path):
+    """True when a .part file holds HTML instead of model data."""
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(64).lstrip().lower()
+    except OSError:
+        return False
+    return head.startswith(b'<!doctype html') or head.startswith(b'<html')
+
+
 def download_model_file(url, dest_path, api_key=None, progress_callback=None, expected_size=None):
     """Download a large model file with HTTP Range resume support and disk space checks.
 
@@ -383,6 +399,9 @@ def download_model_file(url, dest_path, api_key=None, progress_callback=None, ex
     max_retries = config.get('max_retries', 3)
     for attempt in range(max_retries):
         try:
+            if temp_path.exists() and _part_is_html(temp_path):
+                logger.warning(f"Discarding invalid .part file (HTML content): {temp_path.name}")
+                temp_path.unlink()
             resume_pos = temp_path.stat().st_size if temp_path.exists() else 0
             req_headers = dict(headers)
             if resume_pos > 0:
@@ -414,6 +433,15 @@ def download_model_file(url, dest_path, api_key=None, progress_callback=None, ex
 
                 if response.status_code not in (200, 206):
                     response.raise_for_status()
+
+                # A login wall or a paid-access model makes CivitAI answer with the
+                # HTML page instead of the file. Retrying cannot change that.
+                if _is_html_response(response):
+                    logger.error(
+                        f"Download failed for {dest_path.name}: the server returned an HTML page "
+                        "instead of the model file (the model may require login or paid access)"
+                    )
+                    return None
 
                 # Resolve total size: Content-Range > Content-Length + offset > expected_size
                 total = _parse_content_range_total(response.headers.get('Content-Range'))

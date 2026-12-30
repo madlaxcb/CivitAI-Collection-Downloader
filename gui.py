@@ -1372,7 +1372,7 @@ class CivitAIDownloaderGUI:
         title_label.pack(pady=(0, 10))
         
         # Version
-        version_label = ttk.Label(about_frame, text=i18n.get("about.version_label", version="1.4.5"), font=('', 12))
+        version_label = ttk.Label(about_frame, text=i18n.get("about.version_label", version="1.4.6"), font=('', 12))
         version_label.pack(pady=(0, 20))
         
         # Links
@@ -1921,15 +1921,21 @@ class CivitAIDownloaderGUI:
             model_dir = create_model_directory(model_name, model_id)
             logger.info(i18n.get("download.model_dir", path=str(model_dir)))
 
+            # One subfolder per version so preview images, metadata and model
+            # files of different versions never overwrite each other.
+            version_dir = model_dir / f"{sanitize_filename(version_name)[:80]}_v{version_id}"
+            if not dry_run:
+                version_dir.mkdir(parents=True, exist_ok=True)
+
             # Save model/version JSON
             if self.model_json_var.get() and not dry_run:
                 save_metadata(model, model_dir / f"{sanitize_filename(model_name)}.json")
-                save_metadata(selected_version, model_dir / f"{sanitize_filename(model_name)}_v{version_id}.json")
+                save_metadata(selected_version, version_dir / f"{sanitize_filename(model_name)}_v{version_id}.json")
 
             # Download example images
             if self.model_images_var.get():
                 images = selected_version.get('images') or []
-                images_dir = model_dir / "images"
+                images_dir = version_dir / "images"
                 if images and not dry_run:
                     images_dir.mkdir(parents=True, exist_ok=True)
                 for i, img in enumerate(images):
@@ -1962,7 +1968,7 @@ class CivitAIDownloaderGUI:
                     from config import get_site_base_url
                     download_url = f"{get_site_base_url()}/api/download/models/{version_id}"
 
-                dest = model_dir / sanitize_filename(file_name)
+                dest = version_dir / sanitize_filename(file_name)
                 size_kb = f.get('sizeKB')
                 size_info = f"{size_kb/1024:.1f} MB" if size_kb else "unknown size"
                 if dry_run:
@@ -2005,7 +2011,7 @@ class CivitAIDownloaderGUI:
                     logger.error(i18n.get("download.model_file_failed", name=file_name))
                     return False
 
-            logger.info(i18n.get("download.model_success", name=model_name, version=version_name, path=str(model_dir)))
+            logger.info(i18n.get("download.model_success", name=model_name, version=version_name, path=str(version_dir)))
             return True
         except Exception as e:
             logger.error(i18n.get("download.error_process", type="model", id=model_input, error=e))

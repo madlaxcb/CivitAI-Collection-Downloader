@@ -30,6 +30,12 @@ You can provide feedback by replying to this post.
 - **Portable**: Available as a standalone single-file executable, no installation required.
 - **Customizable**: Editable language files and configuration.
 
+## What's New in v1.4.6
+
+- **Version Subfolders**: A model with several versions now downloads each version into its own subfolder (`<ModelDir>/<VersionName>_v<VersionId>/`) containing that version's model files, `images/` previews and version metadata. Preview images and info files of different versions no longer overwrite each other. The model-level metadata JSON stays in the model root folder.
+- **HTML Response Detection (Fixed)**: Fixed model downloads that silently saved an HTML page as model data. When CivitAI answers with a web page instead of the file (login required or paid-access model), the downloader now aborts with a clear message instead of writing 177 KB of HTML, retrying three times and reporting a misleading "Incomplete download" error.
+- **Invalid .part Cleanup**: A leftover `.part` file that contains HTML is discarded before resuming, so a failed run no longer poisons every following attempt.
+
 ## What's New in v1.4.5
 
 - **Safer Range Downloads**: Model downloads now require a `206 Partial Content` response for each ranged chunk. Servers that ignore Range and return `200 OK`, as well as servers that reject Range with `400 Bad Request`, automatically fall back to the single-threaded downloader to prevent corrupted files.
