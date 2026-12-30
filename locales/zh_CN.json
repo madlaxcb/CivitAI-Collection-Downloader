@@ -1,5 +1,5 @@
 {
-    "app_title": "CivitAI 合集下载器 v1.4.6",
+    "app_title": "CivitAI 合集下载器 v1.4.7",
     "tabs": {
         "manager": "管理",
         "settings": "设置",
@@ -91,6 +91,8 @@
         "model_latest": "下载最新版",
         "model_json": "下载模型 JSON",
         "model_images": "下载示例图",
+        "model_mirror": "使用 civitaiarchive 镜像（支持断点续传）",
+        "model_mirror_used": "使用镜像源 {source} 下载 {name}: {url}",
         "model_version": "模型版本:",
         "model_fetch_versions": "获取版本列表",
         "model_threads": "下载线程数:",

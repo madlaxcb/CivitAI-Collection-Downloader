@@ -30,6 +30,8 @@ from downloader import (
     download_model_file,
     download_model_file_multithreaded,
     download_model_image,
+    fetch_archive_mirrors,
+    pick_resumable_mirror,
 )
 from cache import cache_manager
 from tkVideoPlayer import TkinterVideo
@@ -1317,6 +1319,14 @@ class CivitAIDownloaderGUI:
             textvariable=self.model_threads_var,
             width=5
         ).grid(row=3, column=1, sticky=tk.W, padx=5, pady=(8, 0))
+
+        # civitaiarchive.com mirrors (used only when the mirror supports HTTP Range)
+        self.model_mirror_var = tk.BooleanVar(value=config.get('model_mirror_enabled', True))
+        ttk.Checkbutton(
+            self.model_options_frame,
+            text=i18n.get("download.model_mirror"),
+            variable=self.model_mirror_var
+        ).grid(row=4, column=0, columnspan=2, sticky=tk.W, padx=5, pady=(8, 0))
         
         # Options
         options_frame = ttk.LabelFrame(download_frame, text=i18n.get("download.options"), padding="5")
@@ -1372,7 +1382,7 @@ class CivitAIDownloaderGUI:
         title_label.pack(pady=(0, 10))
         
         # Version
-        version_label = ttk.Label(about_frame, text=i18n.get("about.version_label", version="1.4.6"), font=('', 12))
+        version_label = ttk.Label(about_frame, text=i18n.get("about.version_label", version="1.4.7"), font=('', 12))
         version_label.pack(pady=(0, 20))
         
         # Links
@@ -1959,6 +1969,10 @@ class CivitAIDownloaderGUI:
                     download_model_image(url, dest, api_key)
 
             # Download model files
+            archive_mirrors = (
+                fetch_archive_mirrors(model_id, version_id)
+                if self.model_mirror_var.get() and not dry_run else []
+            )
             for f in model_files:
                 if self.stop_requested:
                     break
@@ -1977,6 +1991,21 @@ class CivitAIDownloaderGUI:
                 if dest.exists() and dest.stat().st_size > 0:
                     logger.info(i18n.get("download.model_skip_existing", name=dest.name))
                     continue
+
+                # Prefer a civitaiarchive.com mirror that supports HTTP Range: it
+                # enables multi-threaded download and resume without a CivitAI login.
+                api_key_for_download = api_key
+                if archive_mirrors:
+                    mirror = pick_resumable_mirror(archive_mirrors, file_name)
+                    if mirror:
+                        download_url, mirror_source, _ = mirror
+                        if mirror_source != 'civitai':
+                            # Never send CivitAI credentials to third-party hosts.
+                            api_key_for_download = None
+                        logger.info(i18n.get(
+                            "download.model_mirror_used",
+                            source=mirror_source, name=file_name, url=download_url,
+                        ))
 
                 def on_progress(downloaded, total):
                     if total:
@@ -2003,7 +2032,7 @@ class CivitAIDownloaderGUI:
                 expected_bytes = int(size_kb * 1024) if size_kb else None
                 num_threads = max(1, min(8, self.model_threads_var.get()))
                 result = download_model_file_multithreaded(
-                    download_url, dest, api_key=api_key, num_threads=num_threads,
+                    download_url, dest, api_key=api_key_for_download, num_threads=num_threads,
                     progress_callback=on_progress, expected_size=expected_bytes,
                     stop_check=lambda: self.stop_requested,
                 )

@@ -28,6 +28,7 @@ DEFAULT_CONFIG = {
     'cache_dir': os.path.join(os.path.expanduser('~'), '.civitai_downloader', 'cache'),
     'max_cache_size': 500,  # MB
     'model_download_threads': 4,
+    'model_mirror_enabled': True,
     'site_domain': 'civitai.com',
 }
 

@@ -17,6 +17,7 @@ You can provide feedback by replying to this post.
 
 - **Multi-threaded Model Download**: Model files are downloaded using multiple concurrent HTTP Range connections (configurable 1-8 threads) for faster speeds. Falls back to single-thread automatically if the server does not support Range requests.
 - **Resume Capability**: Skips already downloaded files to save time and bandwidth. Model downloads support HTTP Range-based resume after interruption.
+- **civitaiarchive.com Mirrors**: Model downloads query civitaiarchive.com for mirrors of the requested file and automatically switch to a mirror that supports HTTP Range (currently the HuggingFace mirrors). This enables multi-threaded and resumable downloads without a CivitAI login, and also works for versions CivitAI refuses to serve. Mirrors hosting a different file name are never used, and CivitAI credentials are not sent to third-party hosts.
 - **Disk Space Check**: Verifies free disk space before downloading model files to prevent partial downloads and disk-full errors.
 - **Smart Filtering**: Options to download images, videos, or both.
 - **Metadata Support**: Saves image metadata and generation info (compatible with Stable Diffusion WebUI).
@@ -29,6 +30,11 @@ You can provide feedback by replying to this post.
     - **Efficient Previews**: Uses lightweight WebP previews in the UI to reduce memory usage and prevent crashes.
 - **Portable**: Available as a standalone single-file executable, no installation required.
 - **Customizable**: Editable language files and configuration.
+
+## What's New in v1.4.7
+
+- **civitaiarchive.com Mirror Support**: Model downloads now look the file up on civitaiarchive.com and switch to a mirror that answers HTTP Range requests with `206 Partial Content`, which enables the multi-threaded downloader and resume without a CivitAI login. Only mirrors hosting the same file name are used (case-insensitive), and the CivitAI API key is never sent to third-party mirror hosts. A new `Use civitaiarchive mirrors (resumable)` checkbox in the model options (default on) disables the behaviour; when no resumable mirror exists the original CivitAI URL is used.
+- **Verified**: the HuggingFace mirrors return `206` for single-byte probes and for four concurrent chunk ranges, so paid-access versions such as NIJISIS Krea V.2 (435.9 MB) now download through the mirror instead of failing with an HTML page.
 
 ## What's New in v1.4.6
 

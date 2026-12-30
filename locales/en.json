@@ -1,5 +1,5 @@
 {
-    "app_title": "CivitAI Collection Downloader v1.4.6",
+    "app_title": "CivitAI Collection Downloader v1.4.7",
     "tabs": {
         "manager": "Manager",
         "settings": "Settings",
@@ -87,6 +87,8 @@
         "user": "User",
         "id_label": "ID/URL (comma separated):",
         "model_threads": "Download threads:",
+        "model_mirror": "Use civitaiarchive mirrors (resumable)",
+        "model_mirror_used": "Using mirror {source} for {name}: {url}",
         "options": "Options",
         "dry_run": "Dry Run (Preview Only)",
         "no_metadata": "No Metadata",

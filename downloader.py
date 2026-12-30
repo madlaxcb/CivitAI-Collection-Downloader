@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import re
 import time
 import logging
 import threading
@@ -521,6 +522,65 @@ def _probe_range_support(url, headers, proxies):
             return False, total, resp.url
     except requests.RequestException:
         return False, None, url
+
+
+ARCHIVE_BASE_URL = 'https://civitaiarchive.com'
+
+
+def fetch_archive_mirrors(model_id, version_id, timeout=30):
+    """Return the mirror list civitaiarchive.com holds for one model version.
+
+    Each entry is a dict with at least ``filename``, ``url`` and ``source``.
+    Returns an empty list when the page cannot be fetched or parsed.
+    """
+    page_url = f"{ARCHIVE_BASE_URL}/models/{int(model_id)}?modelVersionId={int(version_id)}"
+    try:
+        resp = requests.get(
+            page_url,
+            headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'},
+            timeout=timeout,
+            proxies=config.get_proxies(),
+        )
+        resp.raise_for_status()
+        match = re.search(
+            r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>',
+            resp.text,
+            re.S,
+        )
+        if not match:
+            logger.warning("civitaiarchive page did not contain model data")
+            return []
+        page_props = (json.loads(match.group(1)).get('props') or {}).get('pageProps') or {}
+        version = (page_props.get('model') or {}).get('version') or {}
+        mirrors = []
+        for file_entry in version.get('files') or []:
+            mirrors.extend(file_entry.get('mirrors') or [])
+        version_mirrors = version.get('mirrors')
+        if isinstance(version_mirrors, list):
+            mirrors.extend(version_mirrors)
+        return [m for m in mirrors if isinstance(m, dict) and (m.get('url') or '').startswith('http')]
+    except Exception as e:
+        logger.warning(f"Failed to fetch civitaiarchive mirrors: {e}")
+        return []
+
+
+def pick_resumable_mirror(mirrors, file_name):
+    """Return (url, source, size) of the first mirror that supports HTTP Range.
+
+    Mirrors hosting the same file name are required, so a different file of the
+    same version is never downloaded by accident.
+    """
+    wanted = (file_name or '').lower()
+    same_name = [m for m in mirrors if (m.get('filename') or '').lower() == wanted]
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept-Encoding': 'identity',
+    }
+    for mirror in same_name:
+        supported, total, _ = _probe_range_support(mirror['url'], headers, config.get_proxies())
+        if supported:
+            return mirror['url'], mirror.get('source'), total
+    return None
 
 
 def download_model_file_multithreaded(url, dest_path, api_key=None, num_threads=4,
